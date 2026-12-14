@@ -1725,15 +1725,15 @@
   "id": "T07-04",
   "topic": "T07",
   "level": 1,
-  "q": "You fine-tune a multilingual encoder on English entailment data with labels, then evaluate it directly on Swahili entailment. It has seen no labeled Swahili example. What is this setup called?",
+  "q": "You fine-tune a multilingual encoder on English entailment data with labels, then evaluate it directly on Swahili entailment. It has seen no labeled Swahili example, and it still scores well above chance. What makes this possible?",
   "options": [
-   "Zero-shot cross-lingual transfer of a task learned in English",
-   "Multi-task learning, since two languages are trained jointly",
-   "Few-shot in-context learning with English demonstrations",
-   "Supervised domain adaptation with labeled target data"
+   "Multilingual pretraining put the languages in one shared space, so a classifier learned on English features also reads Swahili ones",
+   "A multilingual encoder translates every input into English in its first layers, so the classifier only ever sees English sentences, whatever language was typed",
+   "Entailment labels follow from sentence length and punctuation alone, so a classifier scores above chance in any language",
+   "The Swahili sentences are split by the same tokenizer as the English ones, which makes their token ids English words"
   ],
   "answer": 0,
-  "explain": "The task is learned in one language and applied in another with no target-language labels. It works because pretraining on many languages put them in one shared representation space."
+  "explain": "The task is learned in one language and applied in another with no target-language labels, known as zero-shot cross-lingual transfer. It works to the extent that pretraining put the languages into one representation space, and it works worse for languages that were rare in that pretraining."
  },
  {
   "id": "T07-05",
@@ -1949,15 +1949,15 @@
   "id": "T07-20",
   "topic": "T07",
   "level": 3,
-  "q": "Distilling an encoder: the loss is a hard-label cross-entropy plus a soft-target term where teacher and student logits are both divided by temperature T before the softmax. At T = 4 the soft term seems to have almost no effect on training. What is the standard explanation and correction?",
+  "q": "Distilling an encoder into a smaller student. For one training token the teacher's probabilities at temperature 1 are 0.90, 0.09 and 0.01. You soften them with T = 2, which amounts to taking the square root of each probability and renormalizing. What does the target become, and what is the point?",
   "options": [
-   "Its gradients scale as 1/T^2, so the soft term should be multiplied by 16",
-   "Soft targets at T = 4 are exactly uniform, so the term must be dropped",
-   "Its gradients scale as 1/T, so the soft term should be multiplied by 4",
-   "Its gradients scale as T^2, so the soft term should be divided by 16"
+   "About 0.70, 0.22, 0.07: the teacher's second and third choices now weigh enough to shape the student's gradients",
+   "About 0.95, 0.04, 0.01: softening sharpens the teacher, so the student sees a cleaner label for the correct token",
+   "Exactly 1/3 each: any temperature above 1 makes the target uniform, which regularizes the student like label smoothing",
+   "About 0.45, 0.045, 0.005: every probability is halved, and the freed mass is spread over the rest of the vocabulary"
   ],
   "answer": 0,
-  "explain": "One factor 1/T comes from the student's softened softmax, another from the shrinking gap between softened distributions. Multiplying by T^2 keeps the two loss terms in balance when the temperature changes."
+  "explain": "0.949, 0.3 and 0.1 sum to 1.349, which gives 0.70, 0.22 and 0.07. A higher temperature flattens the teacher so that its small preferences, the ranking of the wrong answers, become visible to the loss. Push T too high and the target approaches uniform and says nothing; T below 1 turns it back into a plain label."
  },
  {
   "id": "T08-01",
@@ -2257,15 +2257,15 @@
   "id": "T09-02",
   "topic": "T09",
   "level": 1,
-  "q": "During training, a decoder always sees the correct previous tokens from the reference text (teacher forcing). At generation time it sees its own earlier outputs. What is the name and the consequence of this mismatch?",
+  "q": "During training, a decoder always sees the correct previous tokens from the reference text (teacher forcing). At generation time it sees its own earlier outputs instead. What follows from this mismatch?",
   "options": [
-   "Label smoothing: the model becomes less confident about every token",
-   "Posterior collapse: the model ignores its own earlier tokens entirely",
-   "Exposure bias: early mistakes lead to contexts never seen in training",
-   "Covariate drift: the vocabulary distribution changes between epochs"
+   "The model becomes less confident about every token, since its own outputs are noisier than the references",
+   "The model ignores its own earlier tokens entirely, since it only learned to attend to reference text",
+   "One early mistake puts the model in a context it never saw in training, and errors can compound from there",
+   "Generation slows down, since the model has to re-encode its own outputs before it can condition on them"
   ],
   "answer": 2,
-  "explain": "The model was never shown its own errors, so one odd token puts it in unfamiliar territory and the errors can compound. It learned to drive only on roads where nobody had ever missed a turn."
+  "explain": "The model was never shown its own errors, so one odd token puts it in unfamiliar territory and the errors can compound. This is exposure bias. It learned to drive only on roads where nobody had ever missed a turn."
  },
  {
   "id": "T09-03",
@@ -2579,15 +2579,15 @@
   "id": "T10-05",
   "topic": "T10",
   "level": 1,
-  "q": "A founder plans to generate 100,000 answers with a stronger commercial model through its API and fine-tune his own competing model on them. Technically this distillation works well. What should he check first?",
+  "q": "You train a small model on the prompt 'The capital of Australia is'. A plain label says: 'Canberra'. A teacher model instead hands over its whole next-token distribution: Canberra 0.80, Sydney 0.15, Melbourne 0.04, everything else near zero. What does the student get from the teacher that the label cannot give?",
   "options": [
-   "Whether the student model has at least as many parameters as the teacher",
-   "Whether the answers were sampled at temperature 0, as distillation requires",
-   "Whether the provider's terms of service permit training competing models on outputs",
-   "Whether the API returns token ids, since text cannot be used as a target"
+   "A guarantee that the answer is right, since a distribution from a larger model has already been checked against the facts",
+   "Nothing new: only the top token enters the loss, so the remaining probabilities are ignored during training",
+   "The ranking of the wrong answers: Sydney is the plausible mistake, 'banana' is not",
+   "A shorter training sequence, since one distribution replaces the many label tokens of the full answer"
   ],
   "answer": 2,
-  "explain": "Distillation by SFT on a teacher's outputs is easy and effective; the obstacle is contractual, not technical. The same goes for datasets: a non-commercial licence does not become commercial by passing through a GPU."
+  "explain": "A one-hot label says nothing about the alternatives. The teacher's second and third choices tell the student how the wrong answers are ordered, which is extra signal on every token and the reason distillation learns faster than SFT on the same text. The student inherits the teacher's errors with the same efficiency."
  },
  {
   "id": "T10-06",
@@ -2635,29 +2635,29 @@
   "id": "T10-09",
   "topic": "T10",
   "level": 2,
-  "q": "Two annotators each compare the same 100 pairs of answers and pick the better one. They agree on 60 pairs. With two options, agreement by chance is 50%. Cohen's kappa is (observed - chance) / (1 - chance). What is kappa, and what does it tell you?",
+  "q": "A chat example for SFT is 600 tokens long: system prompt, user question, then the assistant's 200-token reply. Teammate A computes the next-token loss on all 600 tokens. Teammate B sets the labels of the first 400 to 'ignore', so that only the reply is graded. What is the practical difference for the trained model?",
   "options": [
-   "0.1, so the guidelines are slightly ambiguous",
-   "0.6, so the annotators mostly agree",
-   "0.2, so agreement is barely above chance",
-   "0.8, so the labels are highly reliable"
+   "A is three times slower per step, since B skips the forward and backward pass for the 400 ignored tokens of each example",
+   "B cannot learn the task, since a model that is never graded on the question has no reason to read the question in the first place",
+   "A spends most of its gradient on predicting prompts and questions, which the model never writes; B spends it all on the reply",
+   "A and B end at the same model, since the gradient from prompt tokens averages to zero over a whole dataset"
   ],
   "answer": 2,
-  "explain": "(0.6 - 0.5) / (1 - 0.5) = 0.2. Raw agreement of 60% sounds respectable until one remembers that two coins manage 50%. Sharper guidelines or easier pairs come before a bigger reward model."
+  "explain": "The ignored tokens are still read as context; they just do not count in the loss. Grading them teaches the model to guess what a user will type, and user text is unpredictable, high-loss material that drowns the signal from the reply. The mask has to follow the chat template exactly, or the wrong tokens get graded."
  },
  {
   "id": "T10-10",
   "topic": "T10",
   "level": 2,
-  "q": "You apply LoRA with rank r = 5 to two 1,000 x 1,000 projection matrices in each of 10 layers. How many trainable parameters is that, and what fraction of the full size of those matrices?",
+  "q": "GRPO samples a group of 8 answers per prompt and scores each with a pass/fail check. An answer's training signal is its score minus the group average. On the team's tasks the base model passes 2% of the time. Roughly what share of groups carries any signal, and what is the usual first move?",
   "options": [
-   "100,000 parameters, which is 0.5% of those matrices",
-   "200,000 parameters, which is 10% of those matrices",
-   "1,000,000 parameters, which is 5% of those matrices",
-   "200,000 parameters, which is 1% of those matrices"
+   "About 2%; a group carries signal exactly as often as a single answer passes, so the group size should be cut to save compute",
+   "About 85%; most groups contain a failure, and failures are what the method learns from, so training can start as it is",
+   "100%; every group has an average and every answer lies above or below it, so the pass rate does not matter here",
+   "About 15%; the rest are all-fail groups with zero advantage, so first raise the pass rate with easier tasks or an SFT warm-up"
   ],
   "answer": 3,
-  "explain": "Per matrix: 5 x (1,000 + 1,000) = 10,000. Times 20 matrices: 200,000, against 20 million full parameters, so 1%."
+  "explain": "1 - 0.98^8 is about 0.15. In the other 85% of groups all eight answers fail, every advantage is zero, and eight generations teach nothing. Tasks the model never or always solves are dead weight; a larger group, easier tasks first, or SFT on a few hundred solved examples provides the mixed outcomes the method lives on."
  },
  {
   "id": "T10-11",
@@ -2719,29 +2719,29 @@
   "id": "T10-15",
   "topic": "T10",
   "level": 3,
-  "q": "DPO's loss for a pair is -log sigmoid(beta x (d_w - d_l)), where d = log(pi(y|x) / pi_ref(y|x)) for the chosen (w) and rejected (l) answer. With beta = 0.5, the policy has made the chosen answer 4 times more likely than under the reference and left the rejected one unchanged. What is the value inside the log, sigmoid(...)?",
+  "q": "DPO's loss for a pair is -log sigmoid(beta x m), where m is the margin by which the policy favors the chosen answer over the rejected one, relative to the reference. The size of a pair's gradient is proportional to sigmoid(-beta x m). With beta = 1, compare a fresh pair at m = 0 with a pair the policy already separates at m = ln 9. What follows for a dataset of mostly easy pairs?",
   "options": [
-   "0.50",
-   "0.80",
-   "0.67",
-   "0.94"
+   "0.5 against 0.9: separated pairs push hardest, so easy pairs dominate training and the hard ones are ignored",
+   "1.0 against 0.5: every pair keeps at least half of its gradient, so the mix of easy and hard pairs does not matter",
+   "0.5 against 0.1: separated pairs fade out, so easy pairs soon contribute little and the hard ones decide what is learned",
+   "0.5 against 0.1: separated pairs fade out, so the policy drifts back to the reference on them and they must be repeated"
   ],
   "answer": 2,
-  "explain": "d_w = ln 4, d_l = 0, so the argument is 0.5 x ln 4 = ln 2 and sigmoid(ln 2) = 2/3. Forgetting beta gives 0.80; beta decides how much log-ratio movement the loss demands for the same confidence."
+  "explain": "sigmoid(0) = 0.5 and sigmoid(-ln 9) = 1/10. The loss is a soft margin: once a pair is clearly on the right side it nearly stops pushing, and the effort moves to pairs that are still close or wrong. Nothing pulls a separated pair back. A preference set full of obvious pairs is large on disk and small in effect; the pairs worth paying for are the ones near the boundary."
  },
  {
   "id": "T10-16",
   "topic": "T10",
   "level": 3,
-  "q": "QLoRA trains LoRA adapters in 16-bit precision on top of a frozen base model stored in 4 bits. Afterwards a colleague merges the adapters into the base weights and quantizes the result to 4 bits again. The merged model scores worse than base-plus-adapter did. Why is this plausible?",
+  "q": "A team trains a coding model with RL. The reward is 1 whenever a security checker flags nothing in the reply, and 0 otherwise. After 200 steps the flag rate has dropped from 28% to 3%. Then somebody reads the outputs: a warning paragraph, four lines of code, and one comment repeated up to the length limit. What happened, and what repairs it?",
   "options": [
-   "Merging adds the adapter twice, once in each of the matrices A and B",
-   "The small adapter update is perturbed by rounding the merged weights to a new 4-bit grid",
-   "Adapters trained on a quantized base only work at a batch size of one",
-   "Gradients never reached the adapters, since a 4-bit base blocks backpropagation"
+   "The learning rate was too high and the policy diverged; halving it restores the earlier outputs and keeps the flag rate at 3%, since the two effects are unrelated",
+   "The model found the cheapest way to earn the reward as written: less code, fewer flags; add reward terms for task quality and repetition, and penalize drift from the base model",
+   "The checker is too strict and flags correct code; replacing it with a more lenient checker removes the incentive to write less, and the reward can then stay exactly as it is written",
+   "The model overfit the training prompts; evaluating on a held-out set of prompts would have kept its outputs unchanged, since the collapse is a memorization effect"
   ],
   "answer": 1,
-  "explain": "The adapter was trained to complement one specific set of quantized weights. Merging and requantizing produces different rounding errors, comparable in size to the update itself. Gradients do flow through the frozen quantized weights; that part works."
+  "explain": "RL optimizes the reward as written, and 'nothing flagged' is satisfied best by writing almost nothing. The reward also has to pay for what you want, working code, and punish degenerate text; a KL penalty to the base model keeps the policy from wandering. A reported drop is believable only next to rows that stayed flat: length, format, refusals."
  },
  {
   "id": "T10-17",
@@ -2887,15 +2887,15 @@
   "id": "T11-07",
   "topic": "T11",
   "level": 1,
-  "q": "A detective novel opens with the body, then spends 300 pages working backwards to the motive. To test narrative understanding you ask a model to list the events in the order they actually happened. In narratology terms, what is the model asked to reconstruct?",
+  "q": "A detective novel opens with the body, then spends 300 pages working backwards to the motive. To test narrative understanding you ask a model to list the events in the order they actually happened. It returns the events in the order the book tells them, each one described correctly. What has the model shown?",
   "options": [
-   "The sujet: the order in which the text presents the events",
-   "The fabula: the chronological chain of events behind the telling",
-   "The story arc: the rise and fall of the protagonist's fortunes",
-   "The discourse markers: the words that signal jumps in time"
+   "That it understood the plot, since every event is described correctly and the order is only a matter of presentation",
+   "That it can retell the telling; the chronological order needs inference about time and cause, which it did not perform",
+   "That the task is ill-posed, since a novel has a single order of events, the one in which they are printed",
+   "That its context window is too short, since reordering events requires reading the last chapter before the first"
   ],
   "answer": 1,
-  "explain": "Fabula is what happened, in order; sujet is how the text arranges it. A model that only paraphrases the sujet has read the book without solving the case."
+  "explain": "What happened, in order, is the fabula; how the text arranges it is the sujet. A model that only paraphrases the sujet has read the book without solving the case."
  },
  {
   "id": "T11-08",
@@ -3965,15 +3965,15 @@
   "id": "T15-04",
   "topic": "T15",
   "level": 1,
-  "q": "Post-training quantization (PTQ) and quantization-aware training (QAT) both produce a low-precision model. What does PTQ need that makes it the cheap option?",
+  "q": "A team has a finished model and wants a 4-bit version by Friday. There is no budget for training. A colleague says post-training quantization will do, but first asks for a few hundred typical prompts to run through the model. What are the prompts for?",
   "options": [
-   "Only a trained model and a small calibration set to estimate value ranges",
-   "The full training set and several epochs of training with simulated rounding",
-   "A larger teacher model whose logits guide the quantized student",
-   "Special hardware that stores the gradients themselves in 4-bit integers"
+   "To observe the value ranges of weights and activations, so that scales and clipping points can be set",
+   "To fine-tune the model for a few epochs with simulated rounding, so that the weights adapt to the 4-bit grid",
+   "To let a larger teacher model produce logits on them, which the quantized student is then trained to match",
+   "To retrain the tokenizer on them, since a 4-bit model can address only a sixteenth of the original vocabulary"
   ],
   "answer": 0,
-  "explain": "PTQ converts a finished model, using a few hundred calibration examples to pick scales and clipping ranges. QAT trains with quantization in the loop: better at very low bit widths, and much more expensive."
+  "explain": "Post-training quantization converts a finished model, using a few hundred calibration examples to pick scales and clipping ranges. Quantization-aware training keeps the rounding in the training loop: better at very low bit widths, and much more expensive."
  },
  {
   "id": "T15-05",
@@ -7229,45 +7229,45 @@
   "topic": "T10",
   "level": 1,
   "strand": "modern",
-  "q": "LoRA replaces the update of a 1,000 x 1,000 weight matrix by the product B A, with A of size r x 1,000 and B of size 1,000 x r. At which rank r does the adapter stop having fewer parameters than the matrix it adapts?",
+  "q": "A team wants a small model to write SQL for its analytics database. It has 5,000 business questions and a script that executes any query and compares the result with the right one. It has no reference queries, and nobody has time to write them. Which kind of post-training fits the feedback the team actually has?",
   "options": [
-   "r = 500",
-   "r = 32",
-   "r = 250",
-   "r = 1,000"
+   "Reinforcement learning on the model's own attempts, with the execution check as the reward",
+   "Supervised fine-tuning, since the questions alone are demonstrations and the loss can be computed on them",
+   "Preference optimization, since each question and its check result form a chosen and a rejected answer",
+   "Distillation, since the execution script plays the teacher and supplies a probability for each next token"
   ],
   "answer": 0,
-  "explain": "2 x 1,000 x r equals a million at r = 500; beyond that the adapter is bigger than a full update of the matrix. In practice ranks of 8 to 64 do most of the work, which is the finding that makes LoRA worth the trouble."
+  "explain": "Post-training methods differ in the feedback they consume: a demonstration, a comparison, a score, or a teacher's distribution. Here there is only a score for whatever the model writes, which is what RL methods such as GRPO learn from. No demonstrations also means no ceiling set by whoever wrote them, provided the model gets some queries right to begin with."
  },
  {
   "id": "T10-25",
   "topic": "T10",
   "level": 1,
   "strand": "modern",
-  "q": "A reward model is built from a decoder-only LLM by replacing the language-model head with a layer that outputs one scalar. The scalar is read from the hidden state at the last token of the answer. Why the last token rather than, say, the first?",
+  "q": "A support team fine-tunes a model on 50,000 logged replies from its own agents. Many replies are curt, a fair number contain typos, and some quote a return policy that changed last year. A colleague proposes training instead on 500 replies that were checked and rewritten by the two best agents. What is the argument for the small set?",
   "options": [
-   "The last token is always the end-of-sequence token, whose embedding is trained during pretraining to store a quality score",
-   "The first token's hidden state is reserved for the positional encoding and carries no information about the content",
-   "With causal attention only the final position has attended to the whole prompt and answer, so only its state can summarize the complete text",
-   "Any position would do, since the residual stream is identical at every position after the final layer of a decoder, and the choice of the last token is only a convention"
+   "A model can memorize only a few hundred examples, so everything beyond the first 500 replies is discarded by the optimizer anyway",
+   "Small sets are trained with a higher learning rate, which lets the model average out typos and outdated statements during training",
+   "SFT makes the demonstrated tokens more likely, whatever they are: tone, typos and the outdated policy are copied along with the useful parts",
+   "With 50,000 examples the loss mask no longer fits in memory, so the model would be graded on the customers' messages as well"
   ],
   "answer": 2,
-  "explain": "In a decoder each position sees only its past. The scalar needs the whole answer in view, so it is read where the past is longest; an encoder-style model could read a dedicated first token instead."
+  "explain": "Supervised fine-tuning has no notion of good. It raises the probability of what it is shown, style, mistakes and length included. A few hundred clean demonstrations regularly beat tens of thousands of noisy ones. Read your data before the model does."
  },
  {
   "id": "T10-26",
   "topic": "T10",
   "level": 1,
   "strand": "modern",
-  "q": "You have a reward model but no time for RL. For each prompt you sample 8 answers and keep the one the reward model scores highest. Suppose each sample independently meets your quality bar with probability 0.3 and the reward model reliably recognizes that. What is the probability the returned answer meets the bar, and what did it cost?",
+  "q": "A base model never produces the output format a team needs, not once in 1,000 sampled answers. The team considers two ways to teach it: (a) show it 300 examples of the format, (b) sample answers and reward every one that has the format. Why does (b) get nowhere on its own?",
   "options": [
-   "About 0.94, at eight times the generation cost and with no change to the weights",
-   "About 0.30, since selection cannot change the per-sample probability of a good answer",
-   "Exactly 1.0, since eight samples always guarantee at least one good answer",
-   "About 0.94, and the policy improves permanently after a few hundred such prompts"
+   "A reward can only reinforce answers the model actually samples; a behavior that never shows up is never rewarded",
+   "A reward is computed from the logits of a reference answer, and without the 300 examples there is no reference at all",
+   "Format is a property of whole answers, and reward-based training can only change the probability of single tokens",
+   "Rewarding a format needs a judge model, and judge models cannot check formats reliably enough to give a reward"
   ],
   "answer": 0,
-  "explain": "1 - 0.7^8 is about 0.94. Best-of-n is alignment at inference time: it works immediately, scales with the compute you pay per query and teaches the model nothing; the same samples can later become training data."
+  "explain": "RL does more of what worked, so something has to work now and then. A demonstration needs no such luck: it names the wanted answer directly. Hence the common two-stage recipe: SFT on a few hundred examples until the behavior appears, then a reward to sharpen it."
  },
  {
   "id": "T10-27",
@@ -7304,15 +7304,15 @@
   "topic": "T10",
   "level": 2,
   "strand": "paper",
-  "q": "One network learns five tasks from a shared representation. Task A has 500,000 examples; tasks B, C, D and E have 10,000 each. Training examples are sampled in proportion to dataset size. What share of training steps goes to task A, and what is the usual remedy in modern instruction mixtures?",
+  "q": "Shannon's entropy measures how much a distribution leaves open. For the next token after 'The capital of Australia is', a plain training label puts probability 1 on 'Canberra'. A teacher model's distribution puts 1/2 on 'Canberra', 1/4 on 'Sydney' and 1/4 on 'Melbourne'. What is the entropy of each target, and what does the difference stand for?",
   "options": [
-   "About 20%; each task gets equal steps by construction, so no remedy is needed",
-   "About 93%; cap or down-weight large tasks, for example by sampling proportional to size raised to a power below 1",
-   "About 50%; mixture weights are set per task family rather than per dataset, which halves the share of A",
-   "About 93%; add a separate output head per task so that the small tasks are shielded from A and the shared representation is not distorted by it"
+   "1 bit and 1.5 bits; the label is the less uncertain of the two, so it is the more informative training target",
+   "0 bits and 1.5 bits; the extra bits describe how the alternatives are ranked, which a label never mentions",
+   "0 bits and 3 bits; one bit for each candidate token, which is the cost of storing the teacher's answer",
+   "0 bits and 1.5 bits; the extra bits are noise that the student has to learn to ignore to reach the label"
   ],
   "answer": 1,
-  "explain": "500 / 540 is about 0.93: four tasks share the remaining 7%. Shared representations are the easy part; deciding how much of each task the model sees is the part that still gets tuned by hand, in instruction mixtures as in the old multitask nets."
+  "explain": "0.5 x 1 + 0.25 x 2 + 0.25 x 2 = 1.5 bits, against 0 for a one-hot label. The teacher tells the student which mistakes are plausible, at every token. Raising the distillation temperature flattens the teacher and makes its small preferences visible; raise it too far and the target turns into noise."
  },
  {
   "id": "T10-30",
@@ -7334,15 +7334,15 @@
   "topic": "T10",
   "level": 2,
   "strand": "modern",
-  "q": "A team runs LoRA on a 7B model, adapting only the query and value projections at rank 8. Raising the rank to 64 barely changes the result. Adding adapters to all linear layers, including the MLP blocks, at rank 8 improves it clearly. What is the most plausible reading?",
+  "q": "DPO's loss for a pair depends only on the margin: the change in log-probability of the chosen answer minus the change for the rejected answer, both measured against the frozen reference model. After training, one pair shows chosen -1.0 and rejected -3.0. What does the loss say, and what actually happened?",
   "options": [
-   "Rank 64 violates the low-rank assumption behind the method, so an adapter must stay at rank 8 or below to train at all",
-   "Query and value projections are frozen by default in common PEFT libraries unless the target modules are named explicitly, so the first two runs trained nothing and the result is noise",
-   "The MLP adapters act as a regularizer that lowers the effective learning rate of the attention adapters and stabilizes them, which is why the gain appears although the MLP blocks themselves need no adaptation",
-   "The MLP blocks hold most of each layer's parameters and were receiving no adaptation at all; coverage of matrices mattered more than capacity per adapted matrix"
+   "The margin is -4, so the loss is high, and further training will lift both answers back above the reference model",
+   "The margin is +2, so the loss is low, and the chosen answer must have become more likely, since the margin is positive",
+   "The margin is undefined, since DPO counts a pair only once the log-probability of its chosen answer has gone up",
+   "The margin is +2, so the loss is low, yet the chosen answer is now less likely than before; the loss cannot see that"
   ],
   "answer": 3,
-  "explain": "Two thirds of a transformer layer is the feed-forward block, and an adapter that never touches it leaves most of the model's function fixed. Rank is capacity per matrix; which matrices you adapt decides where that capacity can act."
+  "explain": "-1.0 - (-3.0) = +2: the gap widened, which is all the loss asks for. Both answers can sink as long as the rejected one sinks faster. This is why some recipes add an SFT term on the chosen answer, and why one watches the likelihood of the chosen answers and not only the DPO loss."
  },
  {
   "id": "T10-32",
@@ -7409,15 +7409,15 @@
   "topic": "T10",
   "level": 3,
   "strand": "modern",
-  "q": "A Bradley-Terry reward model, P(i beats j) = sigmoid(r_i - r_j), is trained on pairwise human labels. Annotators preferred A over B 75% of the time and B over C 75% of the time, and the model fits both exactly. What does the model imply for P(A beats C), and what does this reveal about the model class?",
+  "q": "Before any training run a team measures its new eval. The untouched 4B model scores 41%, 44% and 38% on three seeds. A strong API model scores 43%. The plan is to post-train the 4B model and report the gain. What do these numbers say about the plan?",
   "options": [
-   "0.90: scalar rewards force a transitive, additive structure, so cyclic or context-dependent human preferences cannot be represented",
-   "0.75: the model assigns the same confidence to every comparison it has seen or inferred",
-   "0.56: the probabilities multiply, 0.75 x 0.75, since the two comparisons are independent events and the model has no other way to combine them",
-   "Undefined: the model has no information about A against C until such a pair is labelled"
+   "A far stronger model at baseline level points to a broken or unanswerable eval; fix it first, and treat gains within the seed spread as noise",
+   "The eval is ideal: the small model already matches the API model, so any gain at all will put it ahead and make the reported result all the stronger",
+   "The API model's score is irrelevant, since it is a different model; only the three seeds of the base model belong in the report",
+   "The seeds disagree, so the eval should be run once at temperature 0; the API model's 43% then becomes the target to beat"
   ],
   "answer": 0,
-  "explain": "Two gaps of ln 3 add to ln 9, and sigmoid(ln 9) = 0.9. A single scalar per answer makes every preference transitive by construction, which is a convenience when humans are consistent and a model error when they are not."
+  "explain": "Four numbers come before the first run: baseline, noise, ceiling and guards. A ceiling at 100% says the task may be too easy; a strong model failing like the weak one says the items or the checker are wrong, and a model post-trained against a broken check learns the breakage. The seed spread, 38 to 44, is the smallest gain worth mentioning."
  },
  {
   "id": "T10-37",
